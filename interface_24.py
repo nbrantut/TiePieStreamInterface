@@ -68,6 +68,8 @@ class Interface():
         mainframe = ttk.Frame(self.root, padding="10")
         mainframe.grid(column=0, row=0, sticky=(tk.N, tk.W, tk.E, tk.S))
 
+        self.root.protocol("WM_DELETE_WINDOW", self.root.destroy)
+
         # menu
         menubar = tk.Menu(self.root)  
         filemenu = tk.Menu(menubar)  
