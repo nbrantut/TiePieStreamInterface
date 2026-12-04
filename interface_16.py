@@ -174,7 +174,7 @@ class Interface():
         self.disable_all_instr()
 
         # message frame
-        self.message_frame = ttk.LabelFrame(mainframe, test="Messages")
+        self.message_frame = ttk.LabelFrame(mainframe, text="Messages")
         self.message_frame.grid(column=0, row=5, columnspan=2, padx=5, pady=5)
         self.message_frame.grid_propagate(0)
         self.message_box = ScrolledText(self.message_frame, wrap=ttk.WORD, state=ttk.DISABLED)
