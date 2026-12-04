@@ -1,13 +1,13 @@
 import tkinter as tk
 from tkinter import filedialog
 from tkinter import ttk
+from tkinter.scrolledtext import ScrolledText
 import libtiepie
 import time
 import os
 import datetime
 import h5py
 import threading
-import 
 
 N_INSTRUMENTS = 6
 CHANNELS_PER_INSTRUMENT = 4
@@ -43,8 +43,7 @@ class Interface():
         # Create the GUI base
         self.root = tk.Tk()
         self.root.title("TiePie Streaming Interface v2.0")
-        self.root.geometry('940x700')
-
+        self.root.geometry('850x790')
 
         # Key default variables:
         self.foldername = tk.StringVar(self.root, os.path.expanduser('~'))
@@ -67,7 +66,6 @@ class Interface():
 
         mainframe = ttk.Frame(self.root, padding="10")
         mainframe.grid(column=0, row=0, sticky=(tk.N, tk.W, tk.E, tk.S))
-
         self.root.protocol("WM_DELETE_WINDOW", self.root.destroy)
 
         # menu
@@ -76,13 +74,13 @@ class Interface():
         filemenu.add_command(label="Open config...", command = self.open_config_file_dialog)  
         filemenu.add_command(label="Save config...", command = self.save_config_file_dialog)
         filemenu.add_separator()
-        filemenu.add_command(label="Exit", command=self.root.quit)
+        filemenu.add_command(label="Exit", command=lambda:(self.close_dev(),self.root.quit()))
         menubar.add_cascade(label="File", menu=filemenu)  
         self.root.config(menu=menubar)
 
         # File etc
-        file_frame = ttk.LabelFrame(mainframe, text="File settings")
-        file_frame.grid(column=0, row=0, columnspan=3, sticky=tk.N)
+        file_frame = ttk.LabelFrame(mainframe, text="File settings", width=830, height=150)
+        file_frame.grid(column=0, row=0, columnspan=3)
         file_frame.grid_propagate(0)
         
         ttk.Label(file_frame, text="Folder:").grid(column=0, row=1, pady=5, padx=5, sticky=tk.E)
@@ -106,7 +104,7 @@ class Interface():
         self.newfileunit_list.config(width=4)
         
         # Main interaction commands
-        op_frame = ttk.LabelFrame(mainframe, text="Operations")
+        op_frame = ttk.LabelFrame(mainframe, text="Operations", width=830, height=70)
         op_frame.grid(column=0, row=1, columnspan=3)
         op_frame.grid_propagate(0)
         for c in [0,1,2,3]:
@@ -123,11 +121,11 @@ class Interface():
         self.watch_button.grid(column=3, row=3, columnspan=1, padx=5, pady=5,sticky=tk.E)
 
         # Global options
-        self.glob_frame = ttk.LabelFrame(mainframe, text="Global settings")
+        self.glob_frame = ttk.LabelFrame(mainframe, text="Global settings", width=830, height=70)
         self.glob_frame.grid(column=0, row=2, columnspan=3)
         self.glob_frame.grid_propagate(0)
 
-        ttk.Label(self.glob_frame, text="Sampling freq. (Hz):").grid(column=0, row=0, padx=5, pady=5)
+        ttk.Label(self.glob_frame, text="Sampling freq. (Hz):").grid(column=0, row=0, padx=5, pady=5, sticky='nsew')
         self.freq_entry = ttk.Entry(self.glob_frame, width=8, textvariable=self.freq)
         self.freq_entry.grid(column=1,row=0, padx=5, pady=5)
 
@@ -145,7 +143,7 @@ class Interface():
         row = [3,3,3,4,4,4]
         for i in range(N_INSTRUMENTS):#[0,1,2,3]:
             self.instr_list.append(InstrumentBox())
-            self.instr_list[i].frame = ttk.LabelFrame(mainframe, text="Serial")
+            self.instr_list[i].frame = ttk.LabelFrame(mainframe, text="Serial", width=260, height=180)
             self.instr_list[i].frame.grid(column=col[i], row=row[i],  padx=5, pady=5, sticky=tk.NW)
             self.instr_list[i].frame.grid_propagate(0)
             ttk.Label(self.instr_list[i].frame, text="Channel 1").grid(column=0, row=0, padx=5, pady=5)
@@ -157,7 +155,7 @@ class Interface():
             for c in range(CHANNELS_PER_INSTRUMENT):#[0,1,2,3]:
                 self.instr_list[i].channels.append(ChannelInterface(self.root))
 
-                self.instr_list[i].channels[c].name_var.set("Chan_"+str(CHANNELS_PER_INSTRUMENT*i + c+1))
+                self.instr_list[i].channels[c].name_var.set("Chan_"+str(4*i + c+1))
                 #self.instr_list[i].channels[c].scale_list = ["(V)"]
                 self.instr_list[i].channels[c].scale_var.set(0)
 
@@ -173,6 +171,27 @@ class Interface():
         # disable everything by default
         self.disable_all_instr()
 
+        # message frame
+        self.message_frame = ttk.LabelFrame(mainframe, text="Messages", width=590, height=80)
+        self.message_frame.grid(column=0, row=5, columnspan=3, padx=5, pady=5)
+        self.message_frame.grid_propagate(0)
+        self.message_box = ScrolledText(self.message_frame, wrap=tk.WORD, state=tk.DISABLED, bg=self.root.cget('bg'))
+        self.message_box.grid(column=0, row=0, padx=5, pady=5,  sticky=tk.NW)
+        self.message_frame.columnconfigure(0, weight=1)
+        self.message_frame.rowconfigure(0, weight=1)
+
+    def log(self, *values, sep=' ', end='\n'):
+        message = sep.join(str(value) for value in values) + end
+
+        # Update the GUI from the main tkinter thread.
+        self.root.after(0, self._append_log, message)
+
+    def _append_log(self, message):
+        self.message_box.configure(state=tk.NORMAL)
+        self.message_box.insert(tk.END, message)
+        self.message_box.see(tk.END)
+        self.message_box.configure(state=tk.DISABLED)
+
     def disable_all_instr(self):
         for item in self.glob_frame.winfo_children():
             item.configure(state=tk.DISABLED)
@@ -185,23 +204,23 @@ class Interface():
         self.foldername.set(filedialog.askdirectory())
         
     def open_dev(self):
-        print("Update device list...")
+        self.log("Update device list...")
         libtiepie.device_list.update()
-        print("Found ", len(libtiepie.device_list), " devices")
+        self.log("Found ", len(libtiepie.device_list), " devices")
         devlist = libtiepie.device_list
         ids = [device._get_product_id() for device in devlist]
         i = 0
         try:
             ind = ids.index(2)
-            print("Found combined oscilloscope device")
+            self.log("Found combined oscilloscope device")
             device = devlist[ind]
             if device.can_open(libtiepie.DEVICETYPE_OSCILLOSCOPE):
-                print("Opening", device.name, "#", device.serial_number)
+                self.log("Opening", device.name, "#", device.serial_number)
                 self.scp = device.open_oscilloscope()
                 sn = device.contained_serial_numbers
-                print("Contained serial numbers:")
+                self.log("Contained serial numbers:")
                 for _sn in sn:
-                    print(_sn)
+                    self.log(_sn)
                     self.instr_list[i].enabled=True
                     self.instr_list[i].frame.configure(text="Serial #"+str(_sn))
                     for item in self.instr_list[i].frame.winfo_children():
@@ -211,14 +230,14 @@ class Interface():
 
                 self.n_instr = i
             else:
-                print("Cannot open device")
+                self.log("Cannot open device")
                 return
         except:
-            print("Single device")
+            self.log("Single device")
             ind = 0
             device = devlist[ind]
             if device.can_open(libtiepie.DEVICETYPE_OSCILLOSCOPE):
-                print("Opening", device.name, "#", device.serial_number)
+                self.log("Opening", device.name, "#", device.serial_number)
                 self.scp = device.open_oscilloscope()
                 sn = device.serial_number
                 self.instr_list[i].enabled=True
@@ -228,21 +247,21 @@ class Interface():
 
                 self.n_instr = i+1      
             else:
-                print("Cannot open device")
+                self.log("Cannot open device")
                 return
                 
         if self.n_instr>0:
             if self.scp.measure_modes & libtiepie.MM_STREAM:
                 self.enable_options()
             else:
-                print("Device does not support streaming mode")
+                self.log("Device does not support streaming mode")
         else:
-            print("Oscilloscope(s) cannot be opened")
+            self.log("Oscilloscope(s) cannot be opened")
 
             
 
     def arm_dev(self):
-        print("Arm device...")
+        self.log("Arm device...")
         # set scope parameters:
         self.scp.sample_rate = self.freq.get()
         self.scp.resolution = self.res.get()
@@ -295,31 +314,31 @@ class Interface():
         fcount = 0
         timer = time.time()
         
-        print("Acquiring on channels:", okchans)
+        self.log("Acquiring on channels:", okchans)
 
         if (self.newfileunit.get()!="infty"):
             fullfilename = fname+str(fcount).rjust(6,'0')+self.fileext.get()
         else:
             fullfilename = fname+self.fileext.get()
 
-        print("Make new file:", fullfilename)
+        self.log("Make new file:", fullfilename)
         file = self.init_file(fullfilename)
 
         self.scp.start()
 
         while not self.stop:
-            print("Data chunk", count)
+            self.log("Data chunk", count)
             
             while not (self.scp.is_data_ready or self.scp.is_data_overflow):
                 self.root.after(10)
                 
             if self.scp.is_data_overflow:
-                print("Data overflow!")
+                self.log("Data overflow!")
                 break
 
             data = self.scp.get_data()
             self.write_data(data, okchans, count, file)
-            #print("... data written to", file.name)
+            #self.log("... data written to", file.name)
 
             count = count+1
 
@@ -331,7 +350,7 @@ class Interface():
                     file.close()
                     fcount = fcount+1
                     fullfilename = fname+str(fcount).rjust(6,'0')+self.fileext.get()
-                    print("Make new file:", fullfilename)
+                    self.log("Make new file:", fullfilename)
                     file = self.init_file(fullfilename)
                     timer = time.time()
             
@@ -343,7 +362,7 @@ class Interface():
         self.watch_button.configure(text="Close", command = self.close_watch)
         self.watch_window = tk.Toplevel(self.root, bg=self.WATCH_BG_COLOR)
         self.watch_window.title("Watch")
-        self.watch_window.geometry('1245x865')
+        self.watch_window.geometry('1225x865')
         self.watch_window.protocol("WM_DELETE_WINDOW", self.close_watch)
         self.plot_canvas = []
         self.plot_line_tag = []
@@ -529,7 +548,7 @@ class Interface():
             
 
     def close_dev(self):
-        print("Close devices...")
+        self.log("Close devices...")
         self.scp = None
         self.open_button.configure(text="Open DEV", command=self.open_dev)
         self.arm_button.configure(state=tk.DISABLED)
@@ -537,7 +556,7 @@ class Interface():
         self.disable_all_instr()
             
     def save_config_file(self, filename):
-        print("Save config file as", filename, "...")
+        self.log("Save config file as", filename, "...")
         f = open(filename, "w", newline='\n')
         f.write("Date:"+str(datetime.datetime.now())+'\n')
         f.write("File format:"+self.fileext.get()+'\n')
@@ -561,7 +580,7 @@ class Interface():
             self.save_config_file(fname)
 
     def open_config_file(self, filename):
-        print("Open config file ", filename, "...")
+        self.log("Open config file ", filename, "...")
         f = open(filename, "r")
         lines = f.readlines()
         f.close()
