@@ -7,6 +7,11 @@ import os
 import datetime
 import h5py
 import threading
+import 
+
+N_INSTRUMENTS = 6
+CHANNELS_PER_INSTRUMENT = 4
+N_CHANNELS = N_INSTRUMENTS * CHANNELS_PER_INSTRUMENT
 
 class InstrumentBox:
     def __init__(self):
@@ -37,14 +42,14 @@ class Interface():
         
         # Create the GUI base
         self.root = tk.Tk()
-        self.root.title("TiePie Streaming Interface")
-        self.root.geometry('620x700')
+        self.root.title("TiePie Streaming Interface v2.0")
+        self.root.geometry('940x700')
 
 
         # Key default variables:
         self.foldername = tk.StringVar(self.root, os.path.expanduser('~'))
         self.filename = tk.StringVar(self.root, "datastream")
-        fileext_list = [".hdf5", ".csv"]
+        fileext_list = [".hdf5"]
         self.fileext = tk.StringVar(self.root)
         self.fileext.set(fileext_list[0])
 
@@ -74,8 +79,8 @@ class Interface():
         self.root.config(menu=menubar)
 
         # File etc
-        file_frame = ttk.LabelFrame(mainframe, text="File settings", width=590, height=150)
-        file_frame.grid(column=0, row=0, columnspan=2, sticky=tk.N)
+        file_frame = ttk.LabelFrame(mainframe, text="File settings")
+        file_frame.grid(column=0, row=0, columnspan=3, sticky=tk.N)
         file_frame.grid_propagate(0)
         
         ttk.Label(file_frame, text="Folder:").grid(column=0, row=1, pady=5, padx=5, sticky=tk.E)
@@ -99,8 +104,8 @@ class Interface():
         self.newfileunit_list.config(width=4)
         
         # Main interaction commands
-        op_frame = ttk.LabelFrame(mainframe, text="Operations", width=590, height=70)
-        op_frame.grid(column=0, row=1, columnspan=2)
+        op_frame = ttk.LabelFrame(mainframe, text="Operations")
+        op_frame.grid(column=0, row=1, columnspan=3)
         op_frame.grid_propagate(0)
         for c in [0,1,2,3]:
             op_frame.columnconfigure(c, minsize=140)
@@ -116,8 +121,8 @@ class Interface():
         self.watch_button.grid(column=3, row=3, columnspan=1, padx=5, pady=5,sticky=tk.E)
 
         # Global options
-        self.glob_frame = ttk.LabelFrame(mainframe, text="Global settings", width=590, height=70)
-        self.glob_frame.grid(column=0, row=2, columnspan=2)
+        self.glob_frame = ttk.LabelFrame(mainframe, text="Global settings")
+        self.glob_frame.grid(column=0, row=2, columnspan=3)
         self.glob_frame.grid_propagate(0)
 
         ttk.Label(self.glob_frame, text="Sampling freq. (Hz):").grid(column=0, row=0, padx=5, pady=5)
@@ -134,11 +139,11 @@ class Interface():
         
         # Instrument list
         self.instr_list = []
-        col = [0,1,0,1]
-        row = [3,3,4,4]
-        for i in [0,1,2,3]:
+        col = [0,1,2,0,1,2]
+        row = [3,3,3,4,4,4]
+        for i in range(N_INSTRUMENTS):#[0,1,2,3]:
             self.instr_list.append(InstrumentBox())
-            self.instr_list[i].frame = ttk.LabelFrame(mainframe, text="Serial", width=290, height=180)
+            self.instr_list[i].frame = ttk.LabelFrame(mainframe, text="Serial")
             self.instr_list[i].frame.grid(column=col[i], row=row[i],  padx=5, pady=5, sticky=tk.NW)
             self.instr_list[i].frame.grid_propagate(0)
             ttk.Label(self.instr_list[i].frame, text="Channel 1").grid(column=0, row=0, padx=5, pady=5)
@@ -147,10 +152,10 @@ class Interface():
             ttk.Label(self.instr_list[i].frame, text="Channel 4").grid(column=0, row=3, padx=5, pady=5)
 
             self.instr_list[i].channels = []
-            for c in [0,1,2,3]:
+            for c in range(CHANNELS_PER_INSTRUMENT):#[0,1,2,3]:
                 self.instr_list[i].channels.append(ChannelInterface(self.root))
 
-                self.instr_list[i].channels[c].name_var.set("Chan_"+str(4*i + c+1))
+                self.instr_list[i].channels[c].name_var.set("Chan_"+str(CHANNELS_PER_INSTRUMENT*i + c+1))
                 #self.instr_list[i].channels[c].scale_list = ["(V)"]
                 self.instr_list[i].channels[c].scale_var.set(0)
 
@@ -170,7 +175,7 @@ class Interface():
         for item in self.glob_frame.winfo_children():
             item.configure(state=tk.DISABLED)
             
-        for i in [0,1,2,3]:
+        for i in range(N_INSTRUMENTS):#
             for item in self.instr_list[i].frame.winfo_children():
                 item.configure(state=tk.DISABLED)
         
@@ -202,7 +207,7 @@ class Interface():
                             
                     i = i+1
 
-                self.n_instr = i+1
+                self.n_instr = i
             else:
                 print("Cannot open device")
                 return
@@ -248,8 +253,8 @@ class Interface():
         self.reclength.set(self.scp.record_length)
         
         for c, chan in enumerate(self.scp.channels):
-            _c = c%4
-            _i = c//4
+            _c = c%CHANNELS_PER_INSTRUMENT
+            _i = c//CHANNELS_PER_INSTRUMENT
             chan.enabled = self.instr_list[_i].channels[_c].enabled_var.get()
             chan.range = self.instr_list[_i].channels[_c].scale_var.get()
             chan.coupling = libtiepie.CK_DCV
@@ -336,12 +341,12 @@ class Interface():
         self.watch_button.configure(text="Close", command = self.close_watch)
         self.watch_window = tk.Toplevel(self.root, bg=self.WATCH_BG_COLOR)
         self.watch_window.title("Watch")
-        self.watch_window.geometry('825x865')
+        self.watch_window.geometry('1245x865')
         self.watch_window.protocol("WM_DELETE_WINDOW", self.close_watch)
         self.plot_canvas = []
         self.plot_line_tag = []
         self.plot_text = []
-        for i in range(16):
+        for i in range(N_CHANNELS):
             self.plot_canvas.append(tk.Canvas(self.watch_window, width=400, height=100, bg=self.WATCH_BG_COLOR, bd=-1, highlightthickness  = 0,))
             self.plot_canvas[i].grid(column=i//8, row=i%8, padx=5, pady=5)
             self.plot_line_tag.append(self.plot_canvas[i].create_line([(0,50),(400,50)], fill=self.WATCH_FG_COLOR, width=2))
@@ -381,59 +386,94 @@ class Interface():
 
     def get_chan_names(self):
         cnames=[]
-        for i in [0,1,2,3]:
-            for c in [0,1,2,3]:
+        for i in range(N_INSTRUMENTS):#
+            for c in range(CHANNELS_PER_INSTRUMENT):#
                 cnames.append(self.instr_list[i].channels[c].name_var.get())
 
         return cnames
     
 
     def init_file(self, fname):
-        if self.fileext.get()==".csv":
-            f = open(fname, 'w')
-            f.write("Date:"+str(datetime.datetime.now())+os.linesep)
-            f.write("Sampling freq:"+str(self.scp.sample_rate)+os.linesep)
-            f.write("Resolution:"+str(self.scp.resolution)+os.linesep)
-            f.write("Record length:"+str(self.scp.record_length)+os.linesep)
-            f.write(os.linesep)
-            for c, chan in enumerate(self.scp.channels):
-                _c = c%4
-                _i = c//4
-                if chan.enabled:
-                    f.write(';'+self.instr_list[_i].channels[_c].name_var.get())
+        f = h5py.File(fname,'w')
+        
+        info = f.create_group("Info")
+        info.attrs["Date"] = str(datetime.datetime.now())
+        info.attrs["Sampling_freq"] = self.scp.sample_rate
+        info.attrs["Resolution"] = self.scp.resolution
+        info.attrs["Record_length"] = self.scp.record_length
+        info.attrs["N_instruments"] = N_INSTRUMENTS
+        info.attrs["Channels_per_instrument"] = CHANNELS_PER_INSTRUMENT
 
-            f.write(os.linesep)
+        # initialise datasets
+        self.h5_datasets = {}
+        self.h5_chunk_index = 0
 
-            return f
-
-        elif self.fileext.get()==".hdf5":
-            f = h5py.File(fname,'w')
-            info = f.create_group("Info")
-            info.attrs["Date"] = str(datetime.datetime.now())
-            info.attrs["Sampling_freq"] = self.scp.sample_rate
-            info.attrs["Resolution"] = self.scp.resolution
-            info.attrs["Record_length"] = self.scp.record_length
-            for c, chan in enumerate(self.scp.channels):
-                _c = c%4
-                _i = c//4
-                if chan.enabled:
-                    info.attrs["chan"+str(c+1).rjust(2,'0')] = self.instr_list[_i].channels[_c].name_var.get()
-
-            return f
+        data_group = f.create_group("Data")
+        
+        for c, chan in enumerate(self.scp.channels):
+            if chan.enabled:
+                _c = c%CHANNELS_PER_INSTRUMENT
+                _i = c//CHANNELS_PER_INSTRUMENT
             
+                channel_name = self.instr_list[_i].channels[_c].name_var.get()
+
+                dataset_name = "chan"+str(c+1).rjust(2,'0')
+
+                dataset = data_group.create_dataset(
+                    dataset_name,
+                    shape = (0,),
+                    maxshape = (None,),
+                    dtype = 'f8',
+                    chunks = (max(1,self.scp.record_length),) ,                   
+                )
+                dataset.attrs["global_channel"] = c + 1
+                dataset.attrs["instrument_index"] = _i + 1
+                dataset.attrs["local_channel"] = _c + 1
+                dataset.attrs["user_name"] = channel_name
+                dataset.attrs["range"] = chan.range
+                dataset.attrs["enabled"] = True
+
+                self.h5_datasets[c] = dataset
+
+                info.attrs[dataset_name] = channel_name
+
+        # common time index for all channels
+        self.h5_sample_index = data_group.create_dataset(
+                "sample_index",
+                shape=(0,),
+                maxshape=(None,),
+                dtype='i8',
+                chunks=(max(1, self.scp.record_length),),
+            )
+
+        return f
+        
         
     def write_data(self, data, ch, count, f):
-        if self.fileext.get()==".csv":
-            for i in range(len(data[ch[0]])):
-                for j in range(len(ch)):
-                        f.write(';'+str(data[ch[j]][i]))
-                f.write(os.linesep)
+        n_samples = len(data[ch[0]])
 
-        elif self.fileext.get()==".hdf5":
-            grp = f.create_group("chunk_"+str(count).rjust(8,'0'))
-            grp.attrs["Date"] = str(datetime.datetime.now())
-            for c in ch:
-                grp.create_dataset("chan"+str(c+1).rjust(2,'0'), data=data[c])
+        # push new data
+        for c in ch:
+            dataset = self.h5_datasets[c]
+            old_size = dataset.shape[0]
+            new_size = old_size + n_samples
+            dataset.resize(new_size, axis=0)
+            dataset[old_size:new_size] = data[c]
+
+        # push new time indices
+        old_size = self.h5_sample_index.shape[0]
+        new_size = old_size + n_samples
+
+        self.h5_sample_index.resize(new_size, axis=0)
+        self.h5_sample_index[old_size:new_size] = range(
+            old_size, new_size
+        )
+
+        self.h5_chunk_index += 1
+        #grp = f.create_group("chunk_"+str(count).rjust(8,'0'))
+        #grp.attrs["Date"] = str(datetime.datetime.now())
+        #for c in ch:
+        #    grp.create_dataset("chan"+str(c+1).rjust(2,'0'), data=data[c])
 
         
     def stop_streaming(self):
@@ -445,7 +485,7 @@ class Interface():
             self.arm_button.configure(state=tk.NORMAL)
             self.start_button.configure(text="Stream!", command = self.start_streaming)
             self.enable_options()
-            for i in range(self.n_instr-1):
+            for i in range(self.n_instr):
                 for item in self.instr_list[i].frame.winfo_children():
                     item.configure(state=tk.NORMAL)
 
@@ -469,8 +509,8 @@ class Interface():
             self.res_list['menu'].add_command(label=str(r), command=tk._setit(self.res, r))
 
         for c, chan in enumerate(self.scp.channels):
-            _c = c%4
-            _i = c//4
+            _c = c%CHANNELS_PER_INSTRUMENT
+            _i = c//CHANNELS_PER_INSTRUMENT
             #self.instr_list[_i].channels[_c].scale_list = chan.ranges
             self.instr_list[_i].channels[_c].enabled_var.set(chan.enabled)
 
@@ -504,8 +544,8 @@ class Interface():
         f.write("Sampling freq:"+str(self.freq.get())+'\n')
         f.write("Resolution:"+str(self.res.get())+'\n')
         f.write("Record length:"+str(self.reclength.get())+'\n')
-        for _i in [0,1,2,3]:
-            for _c in [0,1,2,3]:
+        for _i in range(N_INSTRUMENTS):#
+            for _c in range(CHANNELS_PER_INSTRUMENT):#
                 name = "Instr"+str(_i+1)+"_Chan"+str(_c+1)+":"
                 f.write(name+str(self.instr_list[_i].channels[_c].enabled_var.get())+'\n')
                 f.write(name+self.instr_list[_i].channels[_c].name_var.get()+'\n')
@@ -533,8 +573,8 @@ class Interface():
         #f.write("Sampling freq:"+str(self.freq.get())+os.linesep)
         #f.write("Resolution:"+str(self.res.get())+os.linesep)
         n=7
-        for _i in [0,1,2,3]:
-            for _c in [0,1,2,3]:
+        for _i in range(N_INSTRUMENTS):#
+            for _c in range(CHANNELS_PER_INSTRUMENT):#
                 en_val = int(lines[n].split(':')[1])
                 name_val = lines[n+1].split(':')[1].strip("\n\r")
                 scale_val = float(lines[n+2].split(':')[1])
