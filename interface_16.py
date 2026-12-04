@@ -43,8 +43,7 @@ class Interface():
         # Create the GUI base
         self.root = tk.Tk()
         self.root.title("TiePie Streaming Interface v2.0")
-        self.root.geometry('620x700')
-
+        self.root.geometry('620x790')
 
         # Key default variables:
         self.foldername = tk.StringVar(self.root, os.path.expanduser('~'))
@@ -67,7 +66,6 @@ class Interface():
 
         mainframe = ttk.Frame(self.root, padding="10")
         mainframe.grid(column=0, row=0, sticky=(tk.N, tk.W, tk.E, tk.S))
-
         self.root.protocol("WM_DELETE_WINDOW", self.root.destroy)
 
         # menu
@@ -76,13 +74,13 @@ class Interface():
         filemenu.add_command(label="Open config...", command = self.open_config_file_dialog)  
         filemenu.add_command(label="Save config...", command = self.save_config_file_dialog)
         filemenu.add_separator()
-        filemenu.add_command(label="Exit", command=self.root.quit)
+        filemenu.add_command(label="Exit", command=lambda:(self.close_dev(),self.root.quit()))
         menubar.add_cascade(label="File", menu=filemenu)  
         self.root.config(menu=menubar)
 
         # File etc
-        file_frame = ttk.LabelFrame(mainframe, text="File settings")
-        file_frame.grid(column=0, row=0, columnspan=2, sticky=tk.N)
+        file_frame = ttk.LabelFrame(mainframe, text="File settings", width=590, height=150)
+        file_frame.grid(column=0, row=0, columnspan=2)
         file_frame.grid_propagate(0)
         
         ttk.Label(file_frame, text="Folder:").grid(column=0, row=1, pady=5, padx=5, sticky=tk.E)
@@ -106,7 +104,7 @@ class Interface():
         self.newfileunit_list.config(width=4)
         
         # Main interaction commands
-        op_frame = ttk.LabelFrame(mainframe, text="Operations")
+        op_frame = ttk.LabelFrame(mainframe, text="Operations", width=590, height=70)
         op_frame.grid(column=0, row=1, columnspan=2)
         op_frame.grid_propagate(0)
         for c in [0,1,2,3]:
@@ -123,11 +121,11 @@ class Interface():
         self.watch_button.grid(column=3, row=3, columnspan=1, padx=5, pady=5,sticky=tk.E)
 
         # Global options
-        self.glob_frame = ttk.LabelFrame(mainframe, text="Global settings")
+        self.glob_frame = ttk.LabelFrame(mainframe, text="Global settings", width=590, height=70)
         self.glob_frame.grid(column=0, row=2, columnspan=2)
         self.glob_frame.grid_propagate(0)
 
-        ttk.Label(self.glob_frame, text="Sampling freq. (Hz):").grid(column=0, row=0, padx=5, pady=5)
+        ttk.Label(self.glob_frame, text="Sampling freq. (Hz):").grid(column=0, row=0, padx=5, pady=5, sticky='nsew')
         self.freq_entry = ttk.Entry(self.glob_frame, width=8, textvariable=self.freq)
         self.freq_entry.grid(column=1,row=0, padx=5, pady=5)
 
@@ -145,7 +143,7 @@ class Interface():
         row = [3,3,4,4]
         for i in range(N_INSTRUMENTS):#[0,1,2,3]:
             self.instr_list.append(InstrumentBox())
-            self.instr_list[i].frame = ttk.LabelFrame(mainframe, text="Serial")
+            self.instr_list[i].frame = ttk.LabelFrame(mainframe, text="Serial", width=290, height=180)
             self.instr_list[i].frame.grid(column=col[i], row=row[i],  padx=5, pady=5, sticky=tk.NW)
             self.instr_list[i].frame.grid_propagate(0)
             ttk.Label(self.instr_list[i].frame, text="Channel 1").grid(column=0, row=0, padx=5, pady=5)
@@ -174,11 +172,13 @@ class Interface():
         self.disable_all_instr()
 
         # message frame
-        self.message_frame = ttk.LabelFrame(mainframe, text="Messages")
+        self.message_frame = ttk.LabelFrame(mainframe, text="Messages", width=590, height=80)
         self.message_frame.grid(column=0, row=5, columnspan=2, padx=5, pady=5)
         self.message_frame.grid_propagate(0)
-        self.message_box = ScrolledText(self.message_frame, wrap=ttk.WORD, state=ttk.DISABLED)
-        self.message_box.grid(column=0, row=0)
+        self.message_box = ScrolledText(self.message_frame, wrap=tk.WORD, state=tk.DISABLED, bg=self.root.cget('bg'))
+        self.message_box.grid(column=0, row=0, padx=5, pady=5,  sticky=tk.NW)
+        self.message_frame.columnconfigure(0, weight=1)
+        self.message_frame.rowconfigure(0, weight=1)
 
     def log(self, *values, sep=' ', end='\n'):
         message = sep.join(str(value) for value in values) + end
@@ -187,10 +187,10 @@ class Interface():
         self.root.after(0, self._append_log, message)
 
     def _append_log(self, message):
-        self.message_box.configure(state=ttk.NORMAL)
-        self.message_box.insert(ttk.END, message)
-        self.message_box.see(ttk.END)
-        self.message_box.configure(state=ttk.DISABLED)
+        self.message_box.configure(state=tk.NORMAL)
+        self.message_box.insert(tk.END, message)
+        self.message_box.see(tk.END)
+        self.message_box.configure(state=tk.DISABLED)
 
     def disable_all_instr(self):
         for item in self.glob_frame.winfo_children():
